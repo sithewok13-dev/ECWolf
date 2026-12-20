@@ -45,6 +45,17 @@
       ],
       "versions": [
         {
+          "version": "0.1.26",
+          "buildVersion": "26",
+          "marketingVersion": "build 26",
+          "date": "2026-12-20T03:30:58Z",
+          "localizedDescription": "Build 26 · 2026-12-20: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/ECWolf/blob/ios/docs/ios/README.md",
+          "downloadURL": "https://github.com/sithewok13-dev/ECWolf/releases/download/ios-latest/Wolf3D-ios.ipa",
+          "size": 1888532,
+          "sha256": "6565b7b5c13e4a0365886d1e09c917fc212f8e79a18ed5a0b7c0c3c6731b5d4d",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "0.1.25",
           "buildVersion": "25",
           "marketingVersion": "ios-v0.1",
@@ -62,11 +73,11 @@
           "NSPhotoLibraryAddUsageDescription": "The CAMERA button saves your photos, bursts and selfies of the game to Photos."
         }
       },
-      "version": "0.1.25",
-      "versionDate": "2026-11-17T21:59:53Z",
-      "versionDescription": "The first numbered release of Wolf3D, the app. Everything in it:\n- Wolfenstein 3D and Spear of Destiny in one app\n- Full screen, widescreen, at a steady 60 frames a second\n- Touch controls\n- A weapon wheel\n- Quick save and quick load\n- Six HUD looks\n- A camera\n- The sithewok cheat\n\nFull notes: https://github.com/sithewok13-dev/ECWolf/releases/tag/ios-v0.1",
-      "downloadURL": "https://github.com/sithewok13-dev/ECWolf/releases/download/ios-v0.1/Wolf3D-ios.ipa",
-      "size": 1888525
+      "version": "0.1.26",
+      "versionDate": "2026-12-20T03:30:58Z",
+      "versionDescription": "Build 26 · 2026-12-20: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/ECWolf/blob/ios/docs/ios/README.md",
+      "downloadURL": "https://github.com/sithewok13-dev/ECWolf/releases/download/ios-latest/Wolf3D-ios.ipa",
+      "size": 1888532
     }
   ],
   "news": []
