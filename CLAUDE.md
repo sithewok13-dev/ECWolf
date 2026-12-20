@@ -203,8 +203,9 @@ versions (Wolfenstein 3D, Spear of Destiny with its mission packs).
 - **CI:** `.github/workflows/ios.yml` (macos-15, newest Xcode): deps cached,
   host `zipdir` (TOOLS_ONLY) for the pk3, the iOS build, the icon from
   `src/macosx/icon.iconset`, `Wolf3D-ios.ipa`, a check that fails if game
-  data is in the app, and the public `ios-latest` prerelease on pushes to
-  `ios` (never Latest; body first line "Build <run> · <YYYY-MM-DD>"). The
+  data is in the app, and the public `ios-latest` release on pushes to
+  `ios`, marked Latest and put at the top of the AltStore/SideStore source
+  (body first line "Build <run> · <YYYY-MM-DD>"). The
   build stamp ("build 80 · Nov 9", SWBuildNumber/SWBuildDate in Info.plist)
   shows under the open MENU tray. Numbered releases: a manual run on `ios`
   with `release=ios-vX.Y` (as Sam's: notes check, tag at the built commit,
@@ -259,10 +260,12 @@ versions (Wolfenstein 3D, Spear of Destiny with its mission packs).
   - No PRs unless asked. Never stash, reset or check out over a working tree
     that another job may be editing. Push with `git push -u origin ios`;
     never force-push, never push tags (an `ios-v*` tag would be a release).
-- **Releases:** no versioned release yet; each push to `ios` updates the
-  public `ios-latest` prerelease (the owner's go). Before any other public
-  release or public text, build a preview and wait for the owner's explicit
-  go.
+- **Releases:** each push to `ios` updates the public `ios-latest` release,
+  the repository's Latest release and the top of the AltStore/SideStore
+  source: every build goes to everyone (the owner's call, Dec 2026).
+  Numbered releases are optional (one is Latest until the next push). Before
+  a numbered release or other public text (README, website wording, release
+  notes), build a preview and wait for the owner's explicit go.
 - **Touch controls standard** (shared with the owner's other ports; keep it
   the same):
   - Move stick where the left thumb lands; drag elsewhere to look (turn).

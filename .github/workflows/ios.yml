@@ -4,8 +4,11 @@
 # Wolf3D. No game data is in the app (only ECWolf's own ecwolf.pk3).
 #
 # Every run keeps the .ipa as a workflow artifact. Builds of the ios branch
-# also update the public "ios-latest" prerelease (Wolf3D-ios.ipa, no game
-# data); runs on other ios-* branches (work in progress) publish nothing.
+# also update the public "ios-latest" release (Wolf3D-ios.ipa, no game
+# data), marked as the Latest release, and put the build at the top of the
+# AltStore / SideStore source: every new build goes to everyone (the owner's
+# call, Dec 2026). Runs on other ios-* branches (work in progress) publish
+# nothing.
 # (Modelled on the owner's UZDoom and Raze ports, .github/workflows/ios.yml.)
 #
 # Numbered releases (modelled on the Serious Sam port's workflow): a manual
@@ -13,7 +16,8 @@
 # (gh workflow run ios.yml --ref ios -f release=ios-v0.1) publishes a
 # release for that tag, created at the commit being built, with
 # docs/ios/RELEASE_NOTES.md from that commit as its text and only the .ipa
-# files in RELEASE_IPAS attached, marked as the latest release. A version
+# files in RELEASE_IPAS attached, marked as the latest release until the
+# next ios build takes Latest back for ios-latest. A version
 # with a '-' in it (ios-v0.2-beta1) is a prerelease instead and isn't
 # marked latest. ios-latest is left alone. The run stops before building if
 # it isn't on branch ios, the tag isn't ios-v<version>, is already on
@@ -219,17 +223,16 @@ jobs:
         path: Wolf3D-ios.ipa
 
   release:
-    name: ${{ inputs.release != '' && format('Publish release {0}', inputs.release) || 'Publish to "iOS latest" prerelease' }}
+    name: ${{ inputs.release != '' && format('Publish release {0}', inputs.release) || 'Publish to "iOS latest" release' }}
     needs: build
     if: github.ref == 'refs/heads/ios'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-    # Release runs only: the notes and the source's script from the run's
-    # commit. Kept first, as checkout empties the folder it checks out into.
+    # The notes (release runs) and the source's script (every run) from the
+    # run's commit. Kept first, as checkout empties the folder it checks out into.
     - name: Get release notes
-      if: env.RELEASE_TAG != ''
       uses: actions/checkout@v4
       with:
         sparse-checkout: |
@@ -244,20 +247,66 @@ jobs:
         path: out
 
     # Pushes and ordinary manual runs; a release run leaves ios-latest alone.
-    - name: Publish to "ios-latest" prerelease
+    - name: Publish to "ios-latest" release
       if: env.RELEASE_TAG == ''
       uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
       with:
         tag_name: ios-latest
         target_commitish: ${{ github.sha }}
         name: iOS latest build
-        prerelease: true
-        make_latest: false
+        prerelease: false
+        make_latest: true
         body: |
           Build ${{ github.run_number }} · ${{ needs.build.outputs.build_date }}
-          Development build of Wolf3D (ECWolf) for iPhone and iPad, rebuilt after every push to the `ios` branch (run ${{ github.run_number }}, commit ${{ github.sha }}). It may not have been tried yet.
+          The newest build of Wolf3D (ECWolf) for iPhone and iPad, rebuilt after every push to the `ios` branch (run ${{ github.run_number }}, commit ${{ github.sha }}). Full guide: ${{ github.server_url }}/${{ github.repository }}/blob/ios/docs/ios/README.md
           Wolf3D-ios.ipa is unsigned: sideload it (for example with Feather), then copy your own game files (Wolfenstein 3D, Spear of Destiny and its mission packs, from GOG, Steam or CD) into Files > On My iPhone > Wolf3D. No game data is included.
         files: out/Wolf3D-ios.ipa
+
+    # The same runs: the AltStore / SideStore source gets this build at the
+    # top, downloading from ios-latest (version and build number: the run's,
+    # rising; size, SHA-256, date), committed to ios with GITHUB_TOKEN
+    # ([skip ci], in paths-ignore). continue-on-error: the release itself is
+    # already out.
+    - name: Add this build to the AltStore / SideStore source
+      if: env.RELEASE_TAG == ''
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SOURCE_BRANCH: ios
+        BUILD: ${{ github.run_number }}
+        BUILD_DATE: ${{ needs.build.outputs.build_date }}
+      run: |
+        set -euo pipefail
+        trap 'echo "::warning::The AltStore / SideStore source was not updated for build ${BUILD}."' ERR
+        SRC="$RUNNER_TEMP/altstore-source"
+        rm -rf "$SRC"
+        git clone --quiet --depth 1 --branch "$SOURCE_BRANCH" \
+          "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SRC"
+        git -C "$SRC" config user.name "github-actions[bot]"
+        git -C "$SRC" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        IPAS=()
+        for ipa in $RELEASE_IPAS; do IPAS+=(--ipa "out/$ipa"); done
+        DESC=$(printf 'Build %s · %s: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/%s/blob/%s/docs/ios/README.md' "$BUILD" "$BUILD_DATE" "$GITHUB_REPOSITORY" "$SOURCE_BRANCH")
+        for attempt in 1 2 3; do
+          python3 -I packaging/ios/update_altstore_source.py \
+            --source "$SRC/packaging/ios/altstore-source.json" \
+            --tag ios-latest --description "$DESC" "${IPAS[@]}"
+          if git -C "$SRC" diff --quiet; then
+            echo "The source already has build ${BUILD}"
+            break
+          fi
+          git -C "$SRC" commit --quiet -am "iOS: build ${BUILD} in the AltStore / SideStore source [skip ci]"
+          if git -C "$SRC" push --quiet origin "HEAD:${SOURCE_BRANCH}"; then
+            echo "Added build ${BUILD} to the source on ${SOURCE_BRANCH}"
+            break
+          fi
+          if [ "$attempt" = 3 ]; then
+            false # gives up (the warning above)
+          fi
+          git -C "$SRC" fetch --quiet --depth 1 origin "$SOURCE_BRANCH"
+          git -C "$SRC" reset --quiet --hard FETCH_HEAD
+        done
+        rm -rf "$SRC"
 
     # Release runs: only the .ipa files in RELEASE_IPAS, the title and whether
     # it's a prerelease (a '-' in the version, after the "ios-").
