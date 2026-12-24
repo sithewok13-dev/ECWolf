@@ -25,7 +25,8 @@
 # it again for the same tag on the same commit updates that release.
 # After publishing, it adds the release to the AltStore / SideStore source
 # (packaging/ios/altstore-source.json) and commits that to branch ios. If
-# that part fails, the release is still out: add it by hand.
+# that part fails, the release is still out: the run's summary says so;
+# re-run its publish job or add it by hand.
 name: iOS
 
 on:
@@ -248,6 +249,7 @@ jobs:
 
     # Pushes and ordinary manual runs; a release run leaves ios-latest alone.
     - name: Publish to "ios-latest" release
+      id: latest
       if: env.RELEASE_TAG == ''
       uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
       with:
@@ -262,13 +264,36 @@ jobs:
           Wolf3D-ios.ipa is unsigned: sideload it (for example with Feather), then copy your own game files (Wolfenstein 3D, Spear of Destiny and its mission packs, from GOG, Steam or CD) into Files > On My iPhone > Wolf3D. No game data is included.
         files: out/Wolf3D-ios.ipa
 
+    # The release above doesn't move a tag that is already there
+    # (target_commitish only counts when it creates one), so ios-latest
+    # stayed on the commit of its first build and the release's "Source
+    # code" zips were that old code. Moved here to the commit just built
+    # (the tag only: no push event, no run). continue-on-error: the
+    # release is out either way.
+    - name: Move the ios-latest tag to this commit
+      if: env.RELEASE_TAG == '' && steps.latest.outcome == 'success'
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        trap 'echo "::warning::The ios-latest tag was not moved to ${GITHUB_SHA}: the Source code zips of ios-latest are older code."' ERR
+        gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/ios-latest" \
+          -f sha="$GITHUB_SHA" -F force=true --jq '"ios-latest is now on " + .object.sha'
+
     # The same runs: the AltStore / SideStore source gets this build at the
     # top, downloading from ios-latest (version and build number: the run's,
     # rising; size, SHA-256, date), committed to ios with GITHUB_TOKEN
-    # ([skip ci], in paths-ignore). continue-on-error: the release itself is
-    # already out.
+    # ([skip ci], in paths-ignore). The .ipa on ios-latest has already been
+    # replaced, so until this lands, installing from the source fails its
+    # checksum: up to 8 tries, each from the newest ios branch (another
+    # push in between: fetched again and the entry made afresh, rather than
+    # a rebase, which would clash on the same lines), and always() so a newer
+    # push cancelling this run doesn't stop it halfway once the .ipa is out.
+    # continue-on-error: the release itself is already out; a failure shows
+    # as a warning and in the run's summary, with what to do.
     - name: Add this build to the AltStore / SideStore source
-      if: env.RELEASE_TAG == ''
+      if: always() && env.RELEASE_TAG == '' && steps.latest.outcome == 'success'
       continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
@@ -277,17 +302,33 @@ jobs:
         BUILD_DATE: ${{ needs.build.outputs.build_date }}
       run: |
         set -euo pipefail
-        trap 'echo "::warning::The AltStore / SideStore source was not updated for build ${BUILD}."' ERR
+        failed() {
+          echo "::warning::The AltStore / SideStore source was not updated for build ${BUILD}: installs from it fail the checksum until it is. Re-run this run's publish job."
+          {
+            echo "### The AltStore / SideStore source was not updated"
+            echo
+            echo "Build ${BUILD} is on ios-latest, but packaging/ios/altstore-source.json still lists the build before it, so installing or updating from the source fails its checksum. If no newer build has come out since, re-run this run's publish job (it uploads the same .ipa and tries the source again); a newer build that gets through fixes it too."
+          } >> "$GITHUB_STEP_SUMMARY"
+        }
+        trap failed ERR
         SRC="$RUNNER_TEMP/altstore-source"
-        rm -rf "$SRC"
-        git clone --quiet --depth 1 --branch "$SOURCE_BRANCH" \
-          "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SRC"
+        for attempt in 1 2 3; do
+          rm -rf "$SRC"
+          if git clone --quiet --depth 1 --branch "$SOURCE_BRANCH" \
+              "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SRC"; then
+            break
+          fi
+          if [ "$attempt" = 3 ]; then
+            false # gives up (the warning above)
+          fi
+          sleep $((attempt * 10))
+        done
         git -C "$SRC" config user.name "github-actions[bot]"
         git -C "$SRC" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         IPAS=()
         for ipa in $RELEASE_IPAS; do IPAS+=(--ipa "out/$ipa"); done
         DESC=$(printf 'Build %s · %s: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/%s/blob/%s/docs/ios/README.md' "$BUILD" "$BUILD_DATE" "$GITHUB_REPOSITORY" "$SOURCE_BRANCH")
-        for attempt in 1 2 3; do
+        for attempt in 1 2 3 4 5 6 7 8; do
           python3 -I packaging/ios/update_altstore_source.py \
             --source "$SRC/packaging/ios/altstore-source.json" \
             --tag ios-latest --description "$DESC" "${IPAS[@]}"
@@ -300,10 +341,23 @@ jobs:
             echo "Added build ${BUILD} to the source on ${SOURCE_BRANCH}"
             break
           fi
-          if [ "$attempt" = 3 ]; then
+          if [ "$attempt" = 8 ]; then
             false # gives up (the warning above)
           fi
-          git -C "$SRC" fetch --quiet --depth 1 origin "$SOURCE_BRANCH"
+          echo "Push $attempt failed; trying again from the newest ${SOURCE_BRANCH}"
+          sleep $((attempt * 5))
+          # Someone pushed in between (or the network failed): start again
+          # from the branch's head (never from the unpushed commit: the
+          # entry would look done)
+          for fetch in 1 2 3; do
+            if git -C "$SRC" fetch --quiet --depth 1 origin "$SOURCE_BRANCH"; then
+              break
+            fi
+            if [ "$fetch" = 3 ]; then
+              false # gives up (the warning above)
+            fi
+            sleep 10
+          done
           git -C "$SRC" reset --quiet --hard FETCH_HEAD
         done
         rm -rf "$SRC"
@@ -362,8 +416,10 @@ jobs:
     # (packaging/ios/update_altstore_source.py), committed to branch ios
     # (the source's address points there; the default branch is upstream's
     # master). It's a commit by GITHUB_TOKEN marked [skip ci], and the file
-    # is in paths-ignore, so it starts no build. continue-on-error: if
-    # anything here fails, the release (already out) still counts.
+    # is in paths-ignore, so it starts no build. Up to 8 tries, each from
+    # the newest ios branch. continue-on-error: if anything here fails, the
+    # release (already out) still counts; the failure shows as a warning
+    # and in the run's summary.
     - name: Add the release to the AltStore / SideStore source
       if: env.RELEASE_TAG != ''
       continue-on-error: true
@@ -372,16 +428,32 @@ jobs:
         SOURCE_BRANCH: ios
       run: |
         set -euo pipefail
-        trap 'echo "::warning::The AltStore / SideStore source was not updated for ${RELEASE_TAG}. The release itself is published; add it to packaging/ios/altstore-source.json by hand."' ERR
+        failed() {
+          echo "::warning::The AltStore / SideStore source was not updated for ${RELEASE_TAG}. The release itself is published; re-run this run's publish job, or add it to packaging/ios/altstore-source.json by hand."
+          {
+            echo "### The AltStore / SideStore source was not updated"
+            echo
+            echo "${RELEASE_TAG} is published, but packaging/ios/altstore-source.json doesn't list it yet. Re-run this run's publish job, or add it to the source by hand."
+          } >> "$GITHUB_STEP_SUMMARY"
+        }
+        trap failed ERR
         SRC="$RUNNER_TEMP/altstore-source"
-        rm -rf "$SRC"
-        git clone --quiet --depth 1 --branch "$SOURCE_BRANCH" \
-          "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SRC"
+        for attempt in 1 2 3; do
+          rm -rf "$SRC"
+          if git clone --quiet --depth 1 --branch "$SOURCE_BRANCH" \
+              "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$SRC"; then
+            break
+          fi
+          if [ "$attempt" = 3 ]; then
+            false # gives up (the warning above)
+          fi
+          sleep $((attempt * 10))
+        done
         git -C "$SRC" config user.name "github-actions[bot]"
         git -C "$SRC" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
         IPAS=()
         for ipa in $RELEASE_IPAS; do IPAS+=(--ipa "release/$ipa"); done
-        for attempt in 1 2 3; do
+        for attempt in 1 2 3 4 5 6 7 8; do
           # The script and the notes come from the commit just built; the
           # source file from the newest ios branch
           python3 -I packaging/ios/update_altstore_source.py \
@@ -396,11 +468,23 @@ jobs:
             echo "Added ${RELEASE_TAG} to the source on ${SOURCE_BRANCH}"
             break
           fi
-          if [ "$attempt" = 3 ]; then
+          if [ "$attempt" = 8 ]; then
             false # gives up (the warning above)
           fi
-          # Someone pushed in between: start again from the new branch head
-          git -C "$SRC" fetch --quiet --depth 1 origin "$SOURCE_BRANCH"
+          echo "Push $attempt failed; trying again from the newest ${SOURCE_BRANCH}"
+          sleep $((attempt * 5))
+          # Someone pushed in between (or the network failed): start again
+          # from the branch's head (never from the unpushed commit: the
+          # entry would look done)
+          for fetch in 1 2 3; do
+            if git -C "$SRC" fetch --quiet --depth 1 origin "$SOURCE_BRANCH"; then
+              break
+            fi
+            if [ "$fetch" = 3 ]; then
+              false # gives up (the warning above)
+            fi
+            sleep 10
+          done
           git -C "$SRC" reset --quiet --hard FETCH_HEAD
         done
         rm -rf "$SRC"
