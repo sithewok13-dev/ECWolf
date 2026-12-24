@@ -26,8 +26,8 @@ Store, so you install it yourself ("sideloading").
 
 1. Download `Wolf3D-ios.ipa` from the
    [releases page](https://github.com/sithewok13-dev/ECWolf/releases): the
-   newest numbered release, or the *iOS latest build* (rebuilt after every
-   change, before anyone has tried it).
+   *iOS latest build*, the newest (rebuilt after every change; the source
+   installs it too), or an older numbered release.
 2. Open it in Feather, Sideloadly or another signing tool and install it.
 
 With a free Apple ID, sideloaded apps stop opening after 7 days until you

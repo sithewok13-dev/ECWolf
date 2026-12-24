@@ -176,9 +176,9 @@ Tap **HUD** in MENU's tray for its panel:
 
 **If something goes wrong:** `wolf3d-log.txt`, in *On My iPhone > Wolf3D > ECWolf*, says what the game was doing. Copy it out before you open the app again, because each start replaces it.
 
-**Download:** `Wolf3D-ios.ipa`, under *Assets* below. The *iOS latest build* prerelease, also on the Releases page, is rebuilt automatically after every code change, before anyone has tried it: use this release.
+**Download:** `Wolf3D-ios.ipa`, under *Assets* below. The *iOS latest build*, also on the Releases page, is rebuilt automatically after every code change, so it has the newest fixes.
 
-**Found a bug?** Please report it at https://github.com/sithewok13-dev/ECWolf/issues and not to the upstream ECWolf project, and say you're on **ios-v0.1** and which build: hold MENU and it's under the tray, for example *build 23 · Nov 16* (your sideloading tool shows the version as 0.1 and that build number). Attach `wolf3d-log.txt` (see *If something goes wrong*).
+**Found a bug?** Please report it at https://github.com/sithewok13-dev/ECWolf/issues and not to the upstream ECWolf project, and say which build you're on: hold MENU and it's under the tray, for example *build 23 · Nov 16* (your sideloading tool shows the version as 0.1 and that build number). Attach `wolf3d-log.txt` (see *If something goes wrong*).
 
 ---
 
