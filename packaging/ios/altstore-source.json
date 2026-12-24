@@ -45,14 +45,14 @@
       ],
       "versions": [
         {
-          "version": "0.1.26",
-          "buildVersion": "26",
-          "marketingVersion": "build 26",
-          "date": "2026-12-20T03:30:58Z",
-          "localizedDescription": "Build 26 · 2026-12-20: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/ECWolf/blob/ios/docs/ios/README.md",
+          "version": "0.1.27",
+          "buildVersion": "27",
+          "marketingVersion": "build 27",
+          "date": "2026-12-24T19:47:44Z",
+          "localizedDescription": "Build 27 · 2026-12-24: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/ECWolf/blob/ios/docs/ios/README.md",
           "downloadURL": "https://github.com/sithewok13-dev/ECWolf/releases/download/ios-latest/Wolf3D-ios.ipa",
-          "size": 1888532,
-          "sha256": "6565b7b5c13e4a0365886d1e09c917fc212f8e79a18ed5a0b7c0c3c6731b5d4d",
+          "size": 1888525,
+          "sha256": "6b533ffda2eaa240e5e3a92adb9e8c43051717d0f4142d93229baaaaef726ac7",
           "minOSVersion": "15.0"
         },
         {
@@ -73,11 +73,11 @@
           "NSPhotoLibraryAddUsageDescription": "The CAMERA button saves your photos, bursts and selfies of the game to Photos."
         }
       },
-      "version": "0.1.26",
-      "versionDate": "2026-12-20T03:30:58Z",
-      "versionDescription": "Build 26 · 2026-12-20: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/ECWolf/blob/ios/docs/ios/README.md",
+      "version": "0.1.27",
+      "versionDate": "2026-12-24T19:47:44Z",
+      "versionDescription": "Build 27 · 2026-12-24: the newest build, rebuilt on every change.\n\nFull guide: https://github.com/sithewok13-dev/ECWolf/blob/ios/docs/ios/README.md",
       "downloadURL": "https://github.com/sithewok13-dev/ECWolf/releases/download/ios-latest/Wolf3D-ios.ipa",
-      "size": 1888532
+      "size": 1888525
     }
   ],
   "news": []
