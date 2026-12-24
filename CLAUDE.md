@@ -206,7 +206,9 @@ versions (Wolfenstein 3D, Spear of Destiny with its mission packs).
   data is in the app, and the public `ios-latest` release on pushes to
   `ios`, marked Latest and put at the top of the AltStore/SideStore source
   (body first line "Build <run> · <YYYY-MM-DD>"; the `ios-latest` tag is
-  moved to the built commit, so its "Source code" zips are current; the
+  moved to the built commit, so its "Source code" zips are current (GitHub
+  may refuse that with the run's token when the workflow files changed: a
+  warning with GitHub's answer then; check a run's annotations); the
   source's commit gets 8 tries, each from the newest `ios`, and a failure
   is a warning and a note in the run's summary: until it lands, installs
   from the source fail its checksum). The

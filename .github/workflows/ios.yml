@@ -268,18 +268,40 @@ jobs:
     # (target_commitish only counts when it creates one), so ios-latest
     # stayed on the commit of its first build and the release's "Source
     # code" zips were that old code. Moved here to the commit just built
-    # (the tag only: no push event, no run). continue-on-error: the
-    # release is out either way.
+    # (the tag only: no push event, no run), then read back to check.
+    # GitHub may refuse this with GITHUB_TOKEN when the workflow files
+    # differ between the tag's old commit and this one (that token never
+    # has the "workflows" permission): if so, the warning and the run's
+    # summary say so with GitHub's answer. always(), as the source step
+    # below: a newer push cancelling the run once the .ipa is out doesn't
+    # stop it. continue-on-error: the release is out either way.
     - name: Move the ios-latest tag to this commit
-      if: env.RELEASE_TAG == '' && steps.latest.outcome == 'success'
+      if: always() && env.RELEASE_TAG == '' && steps.latest.outcome == 'success'
       continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        trap 'echo "::warning::The ios-latest tag was not moved to ${GITHUB_SHA}: the Source code zips of ios-latest are older code."' ERR
-        gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/ios-latest" \
-          -f sha="$GITHUB_SHA" -F force=true --jq '"ios-latest is now on " + .object.sha'
+        failed() {
+          echo "::warning::The ios-latest tag was not moved to ${GITHUB_SHA}: its Source code zips are older code (the .ipa is current). GitHub said: ${ANSWER:-nothing}"
+          {
+            echo "### The ios-latest tag was not moved"
+            echo
+            echo "The .ipa on ios-latest is this build's, but the tag (and so the release's Source code zips) is still on an older commit. GitHub said: ${ANSWER:-nothing}"
+          } >> "$GITHUB_STEP_SUMMARY"
+        }
+        trap failed ERR
+        ANSWER=""
+        if ! ANSWER=$(gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/ios-latest" \
+            -f sha="$GITHUB_SHA" -F force=true --jq '.object.sha' 2>&1); then
+          false # the warning above, with GitHub's answer
+        fi
+        NOW=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/ios-latest" --jq '.object.sha')
+        if [ "$NOW" != "$GITHUB_SHA" ]; then
+          ANSWER="the tag reads ${NOW} after the update"
+          false
+        fi
+        echo "ios-latest is now on ${NOW}"
 
     # The same runs: the AltStore / SideStore source gets this build at the
     # top, downloading from ios-latest (version and build number: the run's,
@@ -303,7 +325,7 @@ jobs:
       run: |
         set -euo pipefail
         failed() {
-          echo "::warning::The AltStore / SideStore source was not updated for build ${BUILD}: installs from it fail the checksum until it is. Re-run this run's publish job."
+          echo "::warning::The AltStore / SideStore source was not updated for build ${BUILD}: installs from it fail the checksum until it is. Re-run this run's publish job only if no newer build has come out since (else it puts this older build back)."
           {
             echo "### The AltStore / SideStore source was not updated"
             echo
