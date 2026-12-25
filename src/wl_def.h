@@ -17,6 +17,13 @@
 #	include <stdint.h>
 #endif
 #include <SDL.h>
+#ifdef ECWOLF_IOS
+// (iOS: the game's waits on the main thread serve its run loop instead of
+// sleeping it: asleep, UIKit held the touches back, for seconds at a time,
+// as the owner's Raze and DOOM ports found; ios/i_ios.mm)
+extern "C" void IOS_Delay(Uint32 ms);
+#define SDL_Delay IOS_Delay
+#endif
 
 #if !defined O_BINARY
 #	define O_BINARY 0

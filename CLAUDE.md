@@ -199,7 +199,12 @@ versions (Wolfenstein 3D, Spear of Destiny with its mission packs).
   interpolate. Wolf3D always runs at 60 (the owner's call: no 60/120
   switch): the screen is asked for 60 and frames are kept 1/60 s apart; the
   game's speed never changes (tics are counted from the clock). The log
-  gives fps and ms per frame every 5 s of play (`LogFrameRate`).
+  gives fps and ms per frame every 5 s of play (`LogFrameRate`). Every
+  wait on the main thread runs its run loop, never sleeps it
+  (`IOS_WaitRunLoop` in `i_ios.mm`: the frame cap, and the game's own
+  `SDL_Delay`, made `IOS_Delay` in `wl_def.h`; the menus' wait for a key in
+  `id_in.cpp`): asleep, UIKit held touches back for seconds (found in the
+  Raze port).
 - **CI:** `.github/workflows/ios.yml` (macos-15, newest Xcode): deps cached,
   host `zipdir` (TOOLS_ONLY) for the pk3, the iOS build, the icon from
   `src/macosx/icon.iconset`, `Wolf3D-ios.ipa`, a check that fails if game

@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <time.h>
 #include <unistd.h>
+#include <pthread.h>
 
 #include "SDL.h"
 #include "SDL_main.h"
@@ -404,6 +405,32 @@ extern "C" double IOS_ViewBottomInset(SDL_Window* window, int outH)
 	return view.safeAreaInsets.bottom * outH / h;
 }
 
+// A wait on the main thread runs its run loop until the time (the last
+// moments slept), never sleeps it: with the main thread asleep, UIKit never
+// saw it idle and held touches back for seconds, up to a minute, then let
+// them through at once (found in the owner's Raze port, fixed there and in
+// the DOOM port the same way). Elsewhere (no run loop to serve) it sleeps.
+static void IOS_WaitRunLoop(uint64_t ns)
+{
+	const uint64_t until = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + ns;
+	if (pthread_main_np())
+	{
+		for (;;)
+		{
+			const uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+			if (now + 200000ull >= until) break;
+			CFRunLoopRunInMode(kCFRunLoopDefaultMode, (until - now - 100000ull) * 1e-9, true);
+		}
+	}
+	const uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+	if (now < until)
+	{
+		const uint64_t wait = until - now;
+		struct timespec ts = { (time_t)(wait / 1000000000ull), (long)(wait % 1000000000ull) };
+		nanosleep(&ts, nullptr);
+	}
+}
+
 // Frames kept at most 1/60 s apart (Wolf3D runs at a fixed 60; the waits
 // save battery on a 120 Hz screen). (From the UZDoom and Raze ports.)
 extern "C" void IOS_FrameCap(void)
@@ -415,12 +442,14 @@ extern "C" void IOS_FrameCap(void)
 	const uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
 	if (next == 0 || now > next + period) next = now; // (far behind, after a pause or a load: from now on)
 	if (now < next)
-	{
-		const uint64_t wait = next - now;
-		struct timespec ts = { (time_t)(wait / 1000000000ull), (long)(wait % 1000000000ull) };
-		nanosleep(&ts, nullptr);
-	}
+		IOS_WaitRunLoop(next - now); // (in the run loop: see above)
 	next += period;
+}
+
+// The game's own waits (SDL_Delay, wl_def.h): the same, on the main thread
+extern "C" void IOS_Delay(Uint32 ms)
+{
+	IOS_WaitRunLoop((uint64_t)ms * 1000000ull);
 }
 
 // ---------------------------------------------------------------- the log

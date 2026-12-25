@@ -538,7 +538,16 @@ void IN_WaitAndProcessEvents()
 	{
 #ifdef ECWOLF_TOUCH
 		// (the touch controls tick once a frame: never wait long for a key)
+#ifdef ECWOLF_IOS
+		// (iOS: SDL's wait sleeps between its looks; this one waits in the
+		// main run loop, SDL_Delay being IOS_Delay: wl_def.h)
+		bool got = false;
+		for(const Uint32 t0 = SDL_GetTicks();!(got = SDL_PollEvent(&event) != 0) && SDL_GetTicks() - t0 < 16;)
+			SDL_Delay(2);
+		if(!got)
+#else
 		if(!SDL_WaitEventTimeout(&event, 16))
+#endif
 		{
 			IOSGame_Frame();
 			return;
