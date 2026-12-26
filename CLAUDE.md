@@ -10,13 +10,15 @@ versions (Wolfenstein 3D, Spear of Destiny with its mission packs).
 - **Stage 1 (this):** an IPA that installs and plays: SDL2 renderer, full
   screen landscape (`IOSGame_GameResolution` in `ios/IOSGame.cpp`: ECWolf
   only lays out 4:3, 16:10, 16:9 and 64:27, so the game draws at whichever
-  fills most of the screen above the home indicator, 64:27 full width on a
-  Dynamic Island iPhone, at half the screen's pixels; it's the first entry
-  of the mode list and overrides a saved resolution; `IOSGame_PictureRect`
-  places it at exactly 2x, nearest, above the home indicator; on a
-  Dynamic Island iPhone that is the full width, with a 12 pt strip above
-  and the home indicator's below: the screen above it is 2.29:1, a little
-  taller than 64:27, the widest shape ECWolf lays out; the status bar's
+  covers the whole screen (under the home indicator too) losing the least,
+  at half the screen's pixels; it's the first entry of the mode list and
+  overrides a saved resolution; `IOSGame_PictureRect` places it at exactly
+  2x, nearest, centred: a phone 64:27 at the full height, about 4% of each
+  side cut off; an iPad (`FitsWhole`: under 1.7:1) the whole picture
+  instead, at the full width, dark strips above and below where the shape
+  is wider (16:10 on an 11" iPad; 4:3 iPads exact): covering, a 4:3
+  picture there lost the status bar's bottom and the view's top; the
+  status bar's
   teal sides are ECWolf's own widescreen look), sound and
   music, settings, saves and the
   log (`wolf3d-log.txt`) in Documents/ECWolf (Files shows them). No game
@@ -116,9 +118,9 @@ versions (Wolfenstein 3D, Spear of Destiny with its mission packs).
   game's own scale), `iosTouchHudBarSize` 0-2. The pills' bottom is where the
   mockups' was,
   scaled with the screen's height (0.8-1.25x), inside the safe frame and
-  3 pt inside the game's picture (`IOSTouchHud.fPictureBottom`: the picture
-  stops above the home indicator, so the pills are ~8 pt higher than in
-  the mockups). The overlay computes the layout (`IOSTouch_PillGeometry`,
+  3 pt inside the game's picture (`IOSTouchHud.fPictureBottom`: on a
+  phone the picture goes to the screen's bottom; on an iPad with strips
+  the pills sit above the bottom strip). The overlay computes the layout (`IOSTouch_PillGeometry`,
   `IOSTouch_GetHudLayout`); the game only reads it, so touch and HUD agree.
   Drawn by `ios/IOSHud.cpp` (`IOSHud_Draw`, from `R_RenderView` in
   `wl_draw.cpp` after the weapon) into ECWolf's 8-bit frame: composed in

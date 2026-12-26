@@ -110,6 +110,13 @@ static bool RigGeometry(double *ptW, double *ptH, double *scale, double *bottomP
 }
 #endif
 
+// An iPad's screen (4:3 to about 3:2), not a phone's (16:9 and wider):
+// the whole picture shows, not one covering the screen
+static bool FitsWhole(double w, double h)
+{
+	return h > 0 && w / h < 1.7;
+}
+
 bool IOSGame_GameResolution(int *w, int *h)
 {
 	double ptW, ptH, scale, bottomPt;
@@ -122,26 +129,43 @@ bool IOSGame_GameResolution(int *w, int *h)
 	// the whole screen, under the home indicator too: the shape ECWolf knows
 	// (wl_main.cpp: CheckRatio) that covers it losing the least, its sides
 	// (or top and bottom) cut off evenly by IOSGame_PictureRect; a phone:
-	// 64:27, about 4% off each side
+	// 64:27, about 4% off each side. An iPad (FitsWhole): the whole picture
+	// instead, the screen's full width, with dark strips above and below
+	// where the shape is wider than the screen (16:10 on an 1180 x 820
+	// point iPad; 4:3 at its full height would have lost the status bar's
+	// bottom and the view's top)
 	(void)bottomPt;
 	const double W = ptW * scale, H = ptH * scale;
 	static const double shapes[][2] = { { 4, 3 }, { 16, 10 }, { 16, 9 }, { 64, 27 } };
+	const bool fit = FitsWhole(W, H);
 	double best = 0, bestCut = 2;
 	for(unsigned int i = 0;i < 4;i++)
 	{
 		const double a = shapes[i][0] / shapes[i][1];
 		const double cut = a > W / H ? 1 - (W / H) / a : 1 - a / (W / H);
+		// (fitting: only shapes as wide as the screen, or near enough that
+		// under 1% of its height goes, as 4:3 on a 1366 x 1024 iPad)
+		if(fit && a < W / H && cut >= 0.01)
+			continue;
 		if(cut < bestCut - 0.001)
 		{
 			bestCut = cut;
 			best = a;
 		}
 	}
+	if(best <= 0)
+		return false;
 	// half the screen's pixels once that's still 360 rows or more (the
 	// game draws in software: a quarter of the work)
 	const int div = H >= 720 ? 2 : 1;
 	int gw, gh;
-	if(best >= W / H)
+	if(fit && best >= W / H)
+	{
+		// (the full width, rounded down so 2x stays inside the screen)
+		gw = ((int)floor(W / div)) & ~1;
+		gh = ((int)(gw / best + 0.5)) & ~1;
+	}
+	else if(best >= W / H)
 	{
 		gh = ((int)ceil(H / div) + 1) & ~1;
 		gw = ((int)(gh * best + 0.5)) & ~1;
@@ -166,11 +190,19 @@ bool IOSGame_PictureRect(SDL_Window *pWindow, int outW, int outH, int texW, int 
 		return false;
 	(void)pWindow;
 	// covering the screen (IOSGame_GameResolution's shape), centred, at a
-	// whole number of the screen's pixels to the game's when that's within 1%
+	// whole number of the screen's pixels to the game's when that's within 1%;
+	// an iPad (FitsWhole): inside the screen, the whole picture, a whole
+	// number only rounding down
+	const bool fit = FitsWhole(outW, outH);
 	double k = (double)outW / texW;
-	if((double)outH / texH > k)
+	if(fit ? (double)outH / texH < k : (double)outH / texH > k)
 		k = (double)outH / texH;
-	if(k >= 1 && fabs(k - floor(k + 0.5)) < 0.01 * k)
+	if(fit)
+	{
+		if(k >= 1 && k - floor(k) < 0.01 * k)
+			k = floor(k);
+	}
+	else if(k >= 1 && fabs(k - floor(k + 0.5)) < 0.01 * k)
 		k = floor(k + 0.5);
 	const int w = (int)(texW * k + 0.5), h = (int)(texH * k + 0.5);
 	const int y = (outH - h) / 2;
